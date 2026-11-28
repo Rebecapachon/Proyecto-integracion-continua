@@ -38,10 +38,10 @@ blocks:
               output="$(docker compose run --rm pedidos)"
               printf '%s\n' "$output"
               printf '%s\n' "$output" | python -c 'import json, sys; text=sys.stdin.read(); start=text.find("{"); data=json.loads(text[start:]); expected=189000; actual=data.get("total"); print(f"Total esperado: {expected}; total obtenido: {actual}"); sys.exit(0 if actual == expected else 1)'
-          epilogue:
-            always:
-              commands:
-                - |
-                  if [ -f compose.yaml ]; then
-                    docker compose down --remove-orphans
-                  fi
+        epilogue:
+          always:
+            commands:
+              - |
+                if [ -f compose.yaml ]; then
+                  docker compose down --remove-orphans
+                fi

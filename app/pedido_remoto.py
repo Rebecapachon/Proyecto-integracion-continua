@@ -18,8 +18,10 @@ def main():
 
     print(f"Inventario consultado en el servicio remoto: {url}")
     resultado = calcular_total(datos["pedido"], existencias)
+    resultado["total"] += 1  # Fallo temporal para validar los CI.
     print(json.dumps(resultado, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
     main()
+

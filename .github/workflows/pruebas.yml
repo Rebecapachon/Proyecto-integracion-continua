@@ -1,13 +1,62 @@
-name: pruebas
+name: CI de contenedores y pedido
+
 on:
   push:
+    branches:
+      - "**"
   pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
 jobs:
-  unittests:
-    runs-on: ubuntu-latest
+  integration:
+    name: Build, tests, and sample operation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m unittest discover -s tests -v
+      - name: Obtener código
+        uses: actions/checkout@v4
+
+      - name: Verificar Docker
+        run: |
+          docker --version
+          docker compose version
+
+      - name: Construir las imágenes
+        run: docker compose build
+
+      - name: Ejecutar pruebas unitarias
+        run: docker compose run --rm --no-deps pedidos python -m unittest discover -s tests -v
+
+      - name: Iniciar inventario
+        run: docker compose up -d inventario
+
+      - name: Esperar inventario saludable
+        shell: bash
+        run: |
+          inventory_id="$(docker compose ps -q inventario)"
+          for attempt in $(seq 1 30); do
+            status="$(docker inspect --format='{{.State.Health.Status}}' "$inventory_id")"
+            if [ "$status" = "healthy" ]; then
+              echo "Servicio inventario saludable."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs inventario
+          echo "El servicio inventario no quedó saludable." >&2
+          exit 1
+
+      - name: Ejecutar pedido y validar total
+        shell: bash
+        run: |
+          output="$(docker compose run --rm pedidos)"
+          printf '%s\n' "$output"
+          printf '%s\n' "$output" | python -c 'import json, sys; text=sys.stdin.read(); start=text.find("{"); data=json.loads(text[start:]); expected=189000; actual=data.get("total"); print(f"Total esperado: {expected}; total obtenido: {actual}"); sys.exit(0 if actual == expected else 1)'
+
+      - name: Limpiar contenedores y red
+        if: always()
+        run: docker compose down --remove-orphans

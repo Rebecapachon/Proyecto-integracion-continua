@@ -2,7 +2,7 @@ version: v1.0
 name: CI de contenedores y pedido
 agent:
   machine:
-    type: e1-standard-2
+    type: f1-standard-2
     os_image: ubuntu2404
 blocks:
   - name: Construir, probar y ejecutar el pedido
@@ -45,3 +45,4 @@ blocks:
               if [ -f compose.yaml ]; then
                 docker compose down --remove-orphans
               fi
+

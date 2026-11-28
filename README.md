@@ -51,7 +51,7 @@ Para consultar los registros:
 docker compose logs
 ```
 
-El flujo de GitHub Actions ejecuta las pruebas unitarias al recibir cambios por `push` y `pull_request`.
+La configuración de CI en la nube y su relación con Jenkins se documenta en la sección Entrega 3.
 
 ## Entrega 2 — Integración continua con Jenkins
 
@@ -90,3 +90,21 @@ Para ejecutar manualmente, abrir la tarea en Jenkins y seleccionar **Construir a
 Para comprobar la validación, se introdujo temporalmente un incremento de 1 peso al total en `app/pedido_remoto.py`. La compilación #9 calculó `189001`, no coincidió con el total esperado de `189000` y terminó en **FALLO**; después se retiró el incremento y la compilación #10 volvió a producir `189000` y terminó en **ÉXITO**. Este cambio fue únicamente para la prueba y no debe permanecer en el código final.
 
 No incluir contraseñas, tokens ni la clave inicial de Jenkins en el repositorio, este archivo o las capturas. El informe de la entrega contiene las evidencias detalladas de configuración y ejecución.
+
+## Entrega 3 — Jenkins y servicios de integración continua en la nube
+
+El mismo proyecto se verifica con Jenkins en Windows y con dos servicios CI en la nube. Los tres flujos construyen las imágenes, ejecutan las pruebas unitarias, levantan el servicio `inventario`, esperan a que esté saludable, ejecutan el pedido en `pedidos`, comprueban que el total sea `189000` y retiran los contenedores y la red aunque una etapa falle.
+
+### GitHub Actions
+
+El flujo versionado en `.github/workflows/pruebas.yml` se ejecuta ante cada `push` y ante los pull requests dirigidos a `main`. Usa un runner Ubuntu hospedado por GitHub y Docker Compose. El repositorio es público y el flujo solo clona código, por lo que no necesita secretos.
+
+### Semaphore
+
+El pipeline versionado en `.semaphore/semaphore.yml` contiene las mismas etapas y una limpieza en el epílogo `always`. Para activarlo, conecta el repositorio público a un proyecto en Semaphore desde su interfaz usando GitHub y selecciona `.semaphore/semaphore.yml` como pipeline inicial. La integración de GitHub notifica nuevos cambios al servicio.
+
+### Jenkins local frente a CI en la nube
+
+Jenkins se ejecuta como servicio en este computador Windows y usa la instalación local de Docker Desktop. GitHub Actions y Semaphore ejecutan sus trabajos en agentes Linux efímeros en la nube. Cada plataforma construye sus propias imágenes y contenedores; no comparte el estado de Docker con las otras.
+
+Para demostrar la integración, publica un cambio pequeño en `main` y conserva las salidas de las tres plataformas. También registra una ejecución fallida por un resultado incorrecto, la corrección y las ejecuciones exitosas, sin incluir contraseñas ni tokens en capturas.

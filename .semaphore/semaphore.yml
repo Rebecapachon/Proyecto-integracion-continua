@@ -1,0 +1,48 @@
+version: v1.0
+name: CI de contenedores y pedido
+agent:
+  machine:
+    type: f1-standard-2
+    os_image: ubuntu2404
+blocks:
+  - name: Construir, probar y ejecutar el pedido
+    dependencies: []
+    task:
+      jobs:
+        - name: Integración de pedidos e inventario
+          commands:
+            - checkout
+            - docker --version
+            - docker compose version
+            - docker compose build
+            - docker compose run --rm --no-deps pedidos python -m unittest discover -s tests -v
+            - docker compose up -d inventario
+            - |
+              inventory_id="$(docker compose ps -q inventario)"
+              healthy=false
+              for attempt in $(seq 1 30); do
+                status="$(docker inspect --format='{{.State.Health.Status}}' "$inventory_id")"
+                if [ "$status" = "healthy" ]; then
+                  echo "Servicio inventario saludable."
+                  healthy=true
+                  break
+                fi
+                sleep 2
+              done
+              if [ "$healthy" != "true" ]; then
+                docker compose logs inventario
+                echo "El servicio inventario no quedó saludable." >&2
+                exit 1
+              fi
+            - |
+              output="$(docker compose run --rm pedidos)"
+              printf '%s\n' "$output"
+              printf '%s\n' "$output" | python -c 'import json, sys; text=sys.stdin.read(); start=text.find("{"); data=json.loads(text[start:]); expected=189000; actual=data.get("total"); print(f"Total esperado: {expected}; total obtenido: {actual}"); sys.exit(0 if actual == expected else 1)'
+      epilogue:
+        always:
+          commands:
+            - |
+              if [ -f compose.yaml ]; then
+                docker compose down --remove-orphans
+              fi
+
